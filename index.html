@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Happy Birthday!</title>
+<style>
+  :root {
+    --teal: #008080;
+    --gray: #c0c0c0;
+    --navy: #000080;
+    --blue: #1084d0;
+    --white: #ffffff;
+    --dark: #808080;
+    --black: #000000;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--teal);
+    font-family: "Tahoma", "MS Sans Serif", Arial, sans-serif;
+    font-size: 13px;
+    color: var(--black);
+    overflow: hidden;
+    user-select: none;
+  }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+  /* bevels */
+  .raised {
+    background: var(--gray);
+    box-shadow: inset -1px -1px var(--black), inset 1px 1px var(--white),
+                inset -2px -2px var(--dark), inset 2px 2px #dfdfdf;
+  }
+  .sunken {
+    background: var(--white);
+    box-shadow: inset -1px -1px var(--white), inset 1px 1px var(--dark),
+                inset -2px -2px #dfdfdf, inset 2px 2px var(--black);
+  }
+  .btn {
+    font: inherit; color: var(--black); border: 0; cursor: pointer;
+    padding: 4px 12px; background: var(--gray);
+    box-shadow: inset -1px -1px var(--black), inset 1px 1px var(--white),
+                inset -2px -2px var(--dark), inset 2px 2px #dfdfdf;
+  }
+  .btn:active {
+    box-shadow: inset 1px 1px var(--black), inset -1px -1px var(--white),
+                inset 2px 2px var(--dark), inset -2px -2px #dfdfdf;
+    padding: 5px 11px 3px 13px;
+  }
+  .btn:focus-visible, .icon:focus-visible { outline: 1px dotted var(--black); outline-offset: -4px; }
+
+  /* desktop icon */
+  .icon {
+    position: absolute; top: 18px; left: 18px; width: 90px;
+    background: none; border: 0; padding: 4px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    color: var(--white); font: inherit; text-align: center;
+  }
+  .icon span { padding: 1px 3px; }
+  .icon:focus span, .icon.selected span { background: var(--navy); outline: 1px dotted var(--white); }
+  .hint {
+    position: absolute; top: 24px; left: 118px; background: #ffffe1; color: var(--black);
+    border: 1px solid var(--black); padding: 4px 8px; font-size: 12px;
+    animation: blink 1.2s steps(2) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .hint { animation: none; } }
+
+  /* window */
+  .win {
+    position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
+    width: min(500px, 96vw); max-height: calc(100% - 44px); padding: 3px;
+    display: none; flex-direction: column;
+  }
+  .win.open { display: flex; }
+  .titlebar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(90deg, var(--navy), var(--blue));
+    color: var(--white); font-weight: bold; padding: 3px 3px 3px 5px;
+  }
+  .titlebar .tl { display: flex; align-items: center; gap: 5px; }
+  .tbtns { display: flex; gap: 2px; }
+  .tbtns button {
+    width: 18px; height: 16px; padding: 0; font: bold 10px/1 monospace; color: var(--black);
+    border: 0; background: var(--gray); cursor: pointer;
+    box-shadow: inset -1px -1px var(--black), inset 1px 1px var(--white), inset -2px -2px var(--dark);
+  }
+  .menubar { display: flex; gap: 14px; padding: 3px 6px; }
+  .body { padding: 6px; overflow: auto; }
+  .stage { padding: 14px 10px 10px; text-align: center; }
+  .stage canvas { width: min(300px, 70vw); height: auto; display: block; margin: 0 auto; }
+  .msg { margin-top: 10px; padding: 12px; user-select: text; }
+  .msg h1 {
+    margin: 0 0 8px; font: 24px/1.1 "Pixelify Sans", "Courier New", monospace;
+    color: var(--navy); text-align: center; letter-spacing: 1px;
+  }
+  .msg p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
+  .code-row { display: flex; gap: 6px; align-items: stretch; }
+  .code {
+    flex: 1; padding: 6px 8px; font: 700 16px "Courier New", monospace; letter-spacing: 1px;
+    text-align: center; user-select: all; word-break: break-all;
+  }
+  .label { font-size: 12px; margin-bottom: 4px; }
+  .status { display: flex; gap: 3px; padding: 2px 3px 0; font-size: 12px; }
+  .status div {
+    padding: 2px 6px; flex: 1;
+    box-shadow: inset 1px 1px var(--dark), inset -1px -1px var(--white);
+  }
+
+  /* taskbar */
+  .taskbar {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 34px; padding: 3px;
+    display: flex; align-items: center; gap: 4px; z-index: 5;
+    box-shadow: inset 0 1px var(--white), inset 0 2px #dfdfdf;
+    background: var(--gray);
+  }
+  .start { font-weight: bold; display: flex; align-items: center; gap: 5px; height: 26px; }
+  .sep { width: 2px; height: 24px; box-shadow: inset 1px 0 var(--dark), inset -1px 0 var(--white); }
+  .task { height: 26px; min-width: 120px; display: none; text-align: left; font-weight: bold; }
+  .task.on { display: block; }
+  .tray {
+    margin-left: auto; padding: 4px 10px;
+    box-shadow: inset 1px 1px var(--dark), inset -1px -1px var(--white);
+  }
+
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+
+<button class="icon" id="folder" aria-label="Open the surprise folder">
+  <canvas id="folderIcon" width="16" height="14" style="width:48px;height:42px"></canvas>
+  <span>For You</span>
+</button>
+<div class="hint" id="hint">Click the folder!</div>
+
+<section class="win raised" id="win" role="dialog" aria-label="For You">
+  <div class="titlebar">
+    <div class="tl"><canvas id="miniIcon" width="16" height="14" style="width:16px;height:14px"></canvas> C:\Birthday\For You</div>
+    <div class="tbtns">
+      <button aria-label="Minimize" id="min">_</button>
+      <button aria-label="Maximize" tabindex="-1">&#9633;</button>
+      <button aria-label="Close" id="close">X</button>
+    </div>
+  </div>
+  <div class="menubar"><span>File</span><span>Edit</span><span>View</span><span>Help</span></div>
+  <div class="body sunken">
+    <div class="stage"><canvas id="cake" width="22" height="18"></canvas></div>
+    <div class="msg raised">
+      <h1 id="title">Happy Birthday!</h1>
+      <p id="text"></p>
+      <div class="label">Steam gift card code:</div>
+      <div class="code-row">
+        <div class="code sunken" id="code"></div>
+        <button class="btn" id="copy">Copy</button>
+      </div>
+    </div>
+  </div>
+  <div class="status"><div>1 object(s)</div><div id="stat">Ready</div></div>
+</section>
+
+<div class="taskbar">
+  <button class="btn start"><canvas id="startIcon" width="8" height="8" style="width:16px;height:16px"></canvas>Start</button>
+  <div class="sep"></div>
+  <button class="btn task" id="task">For You</button>
+  <div class="tray" id="clock">12:00</div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+/* ===== EDIT HERE ===== */
+const FRIEND_NAME = "Madzia";               // her name
+const GIFT_CODE   = "IN84X-TQJQC-R8PT9";    // Steam gift card code
+const MESSAGE     = "WAZAAAAAAA Wishing you a day(or night now prob) full of joy, laughter and everything you love. " +
+                    "You deserve the best of the best today. Here is a little gift so you can pick something on Steam.";
+/* ===================== */
+
+document.getElementById("title").textContent = "Happy Birthday, " + FRIEND_NAME + "!";
+document.getElementById("text").textContent = MESSAGE;
+document.getElementById("code").textContent = GIFT_CODE;
+
+/* ---------- pixel art ---------- */
+const PAL = {
+  k:"#1a1a2e", Y:"#ffd84a", D:"#c89b00", W:"#fff3a8",
+  y:"#ffe14d", o:"#ff7a1a", b:"#3a7bff", p:"#ff6fb5", w:"#fff6fb",
+  c:"#f2c27a", r:"#e8433f", d:"#a8662f", g:"#c0c0c0", h:"#808080", n:"#4fd1c5"
+};
+function drawMap(canvas, rows, outline) {
+  const pad = outline ? 1 : 0;
+  const w = rows[0].length, h = rows.length;
+  canvas.width = w + pad * 2; canvas.height = h + pad * 2;
+  const x = canvas.getContext("2d");
+  x.clearRect(0, 0, canvas.width, canvas.height);
+  const filled = (i, j) => i >= 0 && j >= 0 && j < h && i < w && rows[j][i] !== ".";
+  for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
+    if (filled(i, j)) { x.fillStyle = PAL[rows[j][i]]; x.fillRect(i + pad, j + pad, 1, 1); }
+    else if (outline && (filled(i-1,j)||filled(i+1,j)||filled(i,j-1)||filled(i,j+1))) {
+      x.fillStyle = PAL.k; x.fillRect(i + pad, j + pad, 1, 1);
+    }
+  }
+}
+const FOLDER = [
+  "kkkkkk..........",
+  "kYYYYYk.........",
+  "kYYYYYkkkkkkkkk.",
+  "kYWWWWWWWWWWWWYk",
+  "kYWYYYYYYYYYYYYk",
+  "kYWYYYYYYYYYYYYk",
+  "kYWYYYYYYYYYYYYk",
+  "kYWYYYYYYYYYYYYk",
+  "kYWYYYYYYYYYYYYk",
+  "kYWYYYYYYYYYYYYk",
+  "kYYYYYYYYYYYYYDk",
+  "kYYYYYYYYYYYYYDk",
+  "kDDDDDDDDDDDDDDk",
+  "kkkkkkkkkkkkkkkk"
+];
+const CAKE = [
+  "......y....y....y..",
+  "......o....o....o..",
+  "......b....b....b..",
+  "......b....b....b..",
+  "..pppppppppppppppp.",
+  ".pppppppppppppppppp",
+  ".wwwwwwwwwwwwwwwwww",
+  ".wpwwpwwpwwpwwpwwpw",
+  ".cccccccccccccccccc",
+  ".cccccccccccccccccc",
+  ".cccrcccrcccrcccrcc",
+  ".cccccccccccccccccc",
+  ".dddddddddddddddddd",
+  ".dddddddddddddddddd",
+  "gggggggggggggggggg.",
+  ".hhhhhhhhhhhhhhhhh."
+].map(r => r.padEnd(19, ".").slice(0, 19));
+const START = [
+  "rr.nn...", "rr.nn...", "........", "bb.YY...", "bb.YY...", "........", "........", "........"
+];
+
+drawMap(document.getElementById("folderIcon"), FOLDER, false);
+drawMap(document.getElementById("miniIcon"), FOLDER, false);
+drawMap(document.getElementById("startIcon"), START, false);
+
+const cakeCanvas = document.getElementById("cake");
+let flame = 0;
+function drawCake() {
+  const rows = CAKE.map((r, j) => j > 1 ? r :
+    (flame ? r.replace(/y/g, "#").replace(/o/g, "y").replace(/#/g, "o") : r));
+  drawMap(cakeCanvas, rows, true);
+}
+drawCake();
+setInterval(() => { flame ^= 1; drawCake(); }, 420);
+
+/* ---------- confetti (square pixels) ---------- */
+const cv = document.getElementById("confetti");
+const cx = cv.getContext("2d");
+const COLORS = ["#ff4d6d", "#ffd84a", "#3a7bff", "#4fd1c5", "#ff7a1a", "#b967ff", "#6bd36b", "#ffffff"];
+let parts = [], raf = null, endAt = 0;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function sizeCv() { cv.width = Math.floor(innerWidth / 3); cv.height = Math.floor(innerHeight / 3); }
+sizeCv(); addEventListener("resize", sizeCv);
+
+function burst(ox, oy, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 1.2 + Math.random() * 3.2;
+    parts.push({
+      x: ox, y: oy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2.2,
+      s: Math.random() < 0.3 ? 2 : 1, c: COLORS[(Math.random() * COLORS.length) | 0],
+      life: 90 + Math.random() * 70
+    });
+  }
+}
+function tick(t) {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  parts.forEach(p => {
+    p.vy += 0.07; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.life--;
+    cx.fillStyle = p.c; cx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+  });
+  parts = parts.filter(p => p.life > 0 && p.y < cv.height + 4);
+  if (parts.length || t < endAt) raf = requestAnimationFrame(tick);
+  else { raf = null; cx.clearRect(0, 0, cv.width, cv.height); }
+}
+function party() {
+  if (reduce) return;
+  const w = cv.width, h = cv.height;
+  [0, 250, 600, 1000, 1500].forEach(d => setTimeout(() => {
+    burst(w * 0.5, h * 0.45, 90);
+    burst(w * 0.15, h * 0.6, 50);
+    burst(w * 0.85, h * 0.6, 50);
+  }, d));
+  endAt = performance.now() + 1800;
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+
+/* ---------- window logic ---------- */
+const win = document.getElementById("win"), task = document.getElementById("task");
+const folder = document.getElementById("folder"), hint = document.getElementById("hint");
+function openWin() {
+  hint.style.display = "none";
+  folder.classList.add("selected");
+  win.classList.add("open"); task.classList.add("on");
+  party();
+}
+function closeWin() { win.classList.remove("open"); task.classList.remove("on"); }
+folder.addEventListener("click", openWin);
+document.getElementById("close").addEventListener("click", closeWin);
+document.getElementById("min").addEventListener("click", () => win.classList.remove("open"));
+task.addEventListener("click", () => win.classList.toggle("open"));
+
+document.getElementById("copy").addEventListener("click", async () => {
+  const stat = document.getElementById("stat");
+  try { await navigator.clipboard.writeText(GIFT_CODE); stat.textContent = "Code copied!"; }
+  catch (e) {
+    const r = document.createRange(); r.selectNodeContents(document.getElementById("code"));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r); stat.textContent = "Press Ctrl+C to copy";
+  }
+  setTimeout(() => stat.textContent = "Ready", 2000);
+});
+
+/* clock */
+function clock() {
+  const d = new Date();
+  document.getElementById("clock").textContent =
+    d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+clock(); setInterval(clock, 15000);
+</script>
+</body>
+</html>
